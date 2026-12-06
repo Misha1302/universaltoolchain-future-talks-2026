@@ -1,0 +1,16 @@
+// Reproduced 2026-12-06 against UniversalToolchain commit b97e07c.
+// Restricted arithmetic demo; not the complete recommendation DSL.
+using UniversalToolchain.Wist;
+using var engine = WistEngine.CreateRestrictedArithmetic();
+const string expression = "interest * 0.65 + freshness * 0.35";
+var validation = engine.Validate(expression, new { interest=0.8, freshness=0.4 });
+if (!validation.IsValid) throw new Exception("Validation failed");
+var compiled = engine.Compile<Func<double,double,double>>(expression,"interest","freshness");
+foreach (var test in new[]{(Name:"A", Interest:0.8, Freshness:0.4, Expected:0.66), (Name:"B", Interest:0.6, Freshness:0.9, Expected:0.705)}) {
+  var actual=compiled.CompiledDelegate(test.Interest,test.Freshness);
+  if(Math.Abs(actual-test.Expected)>1e-10) throw new Exception("Incorrect score");
+  Console.WriteLine($"{test.Name}: {actual:F3}");
+}
+var rejected=engine.Validate("interest * 0.65 + unavailable_feature * 0.35",new { interest=0.8, freshness=0.4 });
+if(rejected.IsValid) throw new Exception("Undeclared input accepted");
+Console.WriteLine("Undeclared input rejected");

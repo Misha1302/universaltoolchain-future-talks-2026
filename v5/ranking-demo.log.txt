@@ -1,0 +1,3 @@
+A: 0.660
+B: 0.705
+Undeclared input rejected
