@@ -1,0 +1,2 @@
+FORMULA value * (2 + 3) RESULT 100 SSA True IR 5->4 PASSES ssa.optimization.constant-folding.local,ssa.optimization.sccp-lite,ssa.optimization.branch-folding-and-cleanup,ssa.optimization.dce.dead-pure-instructions
+FORMULA 2 + 3 RESULT 5 SSA True IR 1->2 PASSES ssa.optimization.constant-folding.local,ssa.optimization.sccp-lite,ssa.optimization.branch-folding-and-cleanup,ssa.optimization.dce.dead-pure-instructions

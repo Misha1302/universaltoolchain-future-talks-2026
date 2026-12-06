@@ -1,0 +1,14 @@
+READY pid=1503149
+EDIT ranking.txt: interest
+ACCEPT v1 pid=1503149
+RANK v1 A=0.900 B=0.700 first=A pid=1503149
+EDIT ranking.txt: interest * (0.6 + 0.4 * freshness)
+ACCEPT v2 pid=1503149
+RANK v2 A=0.612 B=0.672 first=B pid=1503149
+EDIT ranking.txt: interest + freshness
+REJECT domain test failed; keep v2 pid=1503149
+RANK v2 A=0.612 B=0.672 first=B pid=1503149
+EDIT ranking.txt: interest + unknown
+REJECT language validation failed; keep v2 pid=1503149
+RANK v2 A=0.612 B=0.672 first=B pid=1503149
+PASS: same process, approved rule changed ordering; invalid rules did not replace active rule.
