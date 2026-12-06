@@ -1,0 +1,30 @@
+10.0.115
+Linux x86_64
+Model name:                              13th Gen Intel(R) Core(TM) i9-13900HK
+b97e07cdda41f45ff57afbeae9d182435e8b4114
+formula=interest * (0.6 + 0.4 * freshness) | inputs=4096 | calls/trial=65536 | trials=7 | .NET=10.0.15
+All 4096 input pairs match C# baseline (tolerance 1e-12).
+trial=1 interpreter ns/call=9619.055 sum=26097.461259278272 allocated_B=346030120
+trial=1 compiled ns/call=7.190 sum=26097.461259278272 allocated_B=40
+trial=1 CSharp ns/call=6.828 sum=26097.461259278272 allocated_B=40
+trial=2 compiled ns/call=7.446 sum=26097.461259278272 allocated_B=40
+trial=2 CSharp ns/call=6.238 sum=26097.461259278272 allocated_B=40
+trial=2 interpreter ns/call=10421.361 sum=26097.461259278272 allocated_B=346030120
+trial=3 CSharp ns/call=10.478 sum=26097.461259278272 allocated_B=40
+trial=3 interpreter ns/call=8993.727 sum=26097.461259278272 allocated_B=346030120
+trial=3 compiled ns/call=8.296 sum=26097.461259278272 allocated_B=40
+trial=4 interpreter ns/call=9073.764 sum=26097.461259278272 allocated_B=346030120
+trial=4 compiled ns/call=9.431 sum=26097.461259278272 allocated_B=40
+trial=4 CSharp ns/call=12.143 sum=26097.461259278272 allocated_B=40
+trial=5 compiled ns/call=11.633 sum=26097.461259278272 allocated_B=40
+trial=5 CSharp ns/call=9.950 sum=26097.461259278272 allocated_B=40
+trial=5 interpreter ns/call=9082.379 sum=26097.461259278272 allocated_B=346030120
+trial=6 CSharp ns/call=6.802 sum=26097.461259278272 allocated_B=40
+trial=6 interpreter ns/call=9190.413 sum=26097.461259278272 allocated_B=346030120
+trial=6 compiled ns/call=11.690 sum=26097.461259278272 allocated_B=40
+trial=7 interpreter ns/call=8479.730 sum=26097.461259278272 allocated_B=346030120
+trial=7 compiled ns/call=9.505 sum=26097.461259278272 allocated_B=40
+trial=7 CSharp ns/call=9.291 sum=26097.461259278272 allocated_B=40
+MEDIAN interpreter 9082.379 ns/call
+MEDIAN compiled 9.431 ns/call
+MEDIAN CSharp 9.291 ns/call

@@ -1,0 +1,38 @@
+using UniversalToolchain.Wist;
+using System.Globalization;
+CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+if (args[0] == "--opt") {
+ using var e = WistEngine.Create(new WistEngineOptions { DialectSource=WistDialectSource.FromShippedPreset("pricing-restricted"), Optimization = new WistOptimizationOptions { Ssa = new WistSsaOptions { Policy=WistSsaPolicy.Debug, DiagnosticLevel=WistSsaDiagnosticLevel.Detailed } } });
+ foreach(var formula in new[]{"value * (2 + 3)","2 + 3"}) {
+  try { var c=e.Compile<Func<int,int>>(formula,"value");var r=c.Metadata.OptimizationReport.Ssa; var v=c.CompiledDelegate(20);Console.WriteLine($"FORMULA {formula} RESULT {v} SSA {r.UsedSsa} IR {r.InputAirInstructionCount}->{r.OutputAirInstructionCount} PASSES {string.Join(',',r.ExecutedPasses)}"); if(!r.UsedSsa || v!=(formula.StartsWith("value")?100:5)) throw new Exception("invalid result"); }
+  catch(Exception ex){Console.WriteLine("FAILED: "+ex.Message);}
+ }
+ return;
+}
+using var engine = WistEngine.CreateRestrictedArithmetic();
+var path = args[0];
+Func<double,double,double>? active = null;
+var version = 0;
+Console.WriteLine($"READY pid={Environment.ProcessId}");
+while (Console.ReadLine() is string line) {
+ if (line == "quit") break;
+ if (line == "reload") {
+  try {
+   var text = File.ReadAllText(path).Trim();
+   if (!engine.Validate(text,new {interest=.9,freshness=.2}).IsValid)
+    throw new Exception("language validation failed");
+   var candidate=engine.Compile<Func<double,double,double>>(text,"interest","freshness").CompiledDelegate;
+   foreach(var i in new[]{0.0,0.2,0.5,0.7,0.9,1.0})
+   foreach(var f in new[]{0.0,0.2,0.5,0.9,1.0}) {
+    var score=candidate(i,f);
+    if(!double.IsFinite(score)||score<0||score>1||i==0&&score!=0) throw new Exception("domain test failed");
+   }
+   active=candidate;version++;
+   Console.WriteLine($"ACCEPT v{version} pid={Environment.ProcessId}");
+  } catch(Exception e) {Console.WriteLine($"REJECT {e.Message}; keep v{version} pid={Environment.ProcessId}");}
+ }
+ if (line=="rank" && active!=null) {
+  var a=active(.9,.2);var b=active(.7,.9);
+  Console.WriteLine($"RANK v{version} A={a:F3} B={b:F3} first={(a>=b?"A":"B")} pid={Environment.ProcessId}");
+ }
+}
