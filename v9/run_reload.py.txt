@@ -1,0 +1,19 @@
+import subprocess,sys,pathlib,tempfile
+dll=pathlib.Path(sys.argv[1]).resolve()
+with tempfile.TemporaryDirectory() as d:
+ p=pathlib.Path(d)/"ranking.txt"
+ proc=subprocess.Popen(["dotnet",str(dll),str(p)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,bufsize=1)
+ ready=proc.stdout.readline().strip();print(ready); assert ready.startswith("READY pid=")
+ pid=ready.split("pid=")[1]
+ def cmd(c,expected):
+  proc.stdin.write(c+"\n");proc.stdin.flush()
+  out=proc.stdout.readline().strip();print(out);assert out.startswith(expected),(expected,out);assert out.endswith("pid="+pid)
+ for rule,expected,reload,rank in [
+  ("interest","ACCEPT v1","reload","RANK v1 A=0.900 B=0.700 first=A"),
+  ("interest * (0.6 + 0.4 * freshness)","ACCEPT v2","reload","RANK v2 A=0.612 B=0.672 first=B"),
+  ("interest + freshness","REJECT domain test failed; keep v2","reload","RANK v2 A=0.612 B=0.672 first=B"),
+  ("interest + unknown","REJECT language validation failed; keep v2","reload","RANK v2 A=0.612 B=0.672 first=B")
+ ]:
+  print("EDIT ranking.txt:",rule);p.write_text(rule+"\n");cmd(reload,expected);cmd("rank",rank)
+ proc.stdin.write("quit\n");proc.stdin.flush();assert proc.wait()==0
+ print("PASS: same process, approved rule changed ordering; invalid rules did not replace active rule.")

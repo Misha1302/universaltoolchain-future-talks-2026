@@ -1,0 +1,5 @@
+Demo.Pricing: price 100 discount 15 => 85
+Demo.Pricing: price 100 discount 120 => REJECT (shared validation)
+Demo.Recommendation: interest 0.9 freshness 0.2 => 0.612
+Demo.Recommendation: interest 0.9 freshness 2 => REJECT (shared validation)
+PASS: two language packages, same shared validation and executor.

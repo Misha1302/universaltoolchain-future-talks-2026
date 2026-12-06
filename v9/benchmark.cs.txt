@@ -1,0 +1,38 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using UniversalToolchain.Wist;
+CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+const string formula = "interest * (0.6 + 0.4 * freshness)";
+using var interpreter = WistEngine.Create(new WistEngineOptions { DialectSource=WistDialectSource.FromShippedPreset("pricing-restricted"), BackendId="interpreter" });
+using var compiler = WistEngine.CreateRestrictedArithmetic();
+var interpreted = interpreter.Compile<Func<double,double,double>>(formula,"interest","freshness").CompiledDelegate;
+var compiled = compiler.Compile<Func<double,double,double>>(formula,"interest","freshness").CompiledDelegate;
+Func<double,double,double> direct = static (i,f) => i*(0.6+0.4*f);
+const int size=4096, iterations=65536, trials=7;
+var rnd=new Random(2026);
+var interest=Enumerable.Range(0,size).Select(_=>rnd.NextDouble()).ToArray();
+var freshness=Enumerable.Range(0,size).Select(_=>rnd.NextDouble()).ToArray();
+for(int i=0;i<size;i++) {
+ double x=direct(interest[i],freshness[i]),y=interpreted(interest[i],freshness[i]),z=compiled(interest[i],freshness[i]);
+ if(Math.Abs(x-y)>1e-12||Math.Abs(x-z)>1e-12)throw new Exception("parity failed");
+}
+var methods=new (string,Func<double,double,double>)[]{("interpreter",interpreted),("compiled",compiled),("CSharp",direct)};
+Console.WriteLine($"formula={formula} | inputs={size} | calls/trial={iterations} | trials={trials} | .NET={Environment.Version}");
+Console.WriteLine("All 4096 input pairs match C# baseline (tolerance 1e-12).");
+[MethodImpl(MethodImplOptions.NoInlining)]
+static double Run(Func<double,double,double> f,double[] a,double[] b,int n) {
+ double sum=0; for(int k=0;k<n;k++){int i=k&(a.Length-1);sum+=f(a[i],b[i]);}return sum;
+}
+foreach(var m in methods) for(int j=0;j<3;j++) Run(m.Item2,interest,freshness,iterations);
+var times=new Dictionary<string,List<double>>();
+for(int t=0;t<trials;t++)foreach(var m in methods.Skip(t%3).Concat(methods.Take(t%3))) {
+ GC.Collect();GC.WaitForPendingFinalizers();GC.Collect();
+ var a=GC.GetAllocatedBytesForCurrentThread();var sw=Stopwatch.StartNew();
+ var sum=Run(m.Item2,interest,freshness,iterations);sw.Stop();var allocated=GC.GetAllocatedBytesForCurrentThread()-a;
+ if(!double.IsFinite(sum))throw new Exception();
+ var ns=sw.Elapsed.TotalMilliseconds*1e6/iterations;
+ if(!times.ContainsKey(m.Item1))times[m.Item1]=new();times[m.Item1].Add(ns);
+ Console.WriteLine($"trial={t+1} {m.Item1} ns/call={ns:F3} sum={sum:R} allocated_B={allocated}");
+}
+foreach(var kv in times) Console.WriteLine($"MEDIAN {kv.Key} {kv.Value.Order().ElementAt(trials/2):F3} ns/call");

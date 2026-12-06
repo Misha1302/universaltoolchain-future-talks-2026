@@ -1,0 +1,71 @@
+using System.Globalization;
+using UniversalToolchain.FeatureSdk;
+using UniversalToolchain.Language.Abstractions;
+using UniversalToolchain.LanguageAuthoring;
+using UniversalToolchain.LanguageSdk;
+using UniversalToolchain.Runtime;
+
+var backend = new BackendId("interpreter");
+var calc = new LanguageArtifactKind<Calculation>("demo.shared.calculation", "demo.shared.calculation/v1");
+var common = LanguagePackageBuilder.Create("Demo.Shared", "1.0.0")
+    .AddFeature("demo.shared.core", feature => feature
+        .AddPass("demo.shared.validate", LanguageSlots.Optimizers, calc,
+            static (c, _) => c.Validate(),
+            LanguageRuntimeComponentTraits.DeterministicNoHostInterop)
+        .AddBackend(backend, new LanguageContributionId("demo.shared.execute"), calc,
+            static (c, _) => c.Execute(),
+            LanguageRuntimeComponentTraits.DeterministicNoHostInterop))
+    .UseRouteRuntime("demo.shared.runtime", "1.0.0")
+    .Build();
+
+var pricing = LanguagePackageBuilder.Create("Demo.Pricing", "1.0.0")
+    .AddFeature("demo.pricing", f => f.AddTransformer("demo.pricing.parse",
+        LanguageSlots.FrontendParser, StandardLanguageArtifactKinds.SourceText, calc,
+        static (text, _) => ParsePricing(text), LanguageRuntimeComponentTraits.DeterministicNoHostInterop))
+    .Build();
+var recommendation = LanguagePackageBuilder.Create("Demo.Recommendation", "1.0.0")
+    .AddFeature("demo.recommendation", f => f.AddTransformer("demo.recommendation.parse",
+        LanguageSlots.FrontendParser, StandardLanguageArtifactKinds.SourceText, calc,
+        static (text, _) => ParseRecommendation(text), LanguageRuntimeComponentTraits.DeterministicNoHostInterop))
+    .Build();
+var registry = new LanguagePackageRegistry().AddPackage(common).AddPackage(pricing).AddPackage(recommendation);
+var inputs = new[] {
+    (Id:"Demo.Pricing",Feature:"demo.pricing",Source:"price 100 discount 15",Expected:85m),
+    (Id:"Demo.Recommendation",Feature:"demo.recommendation",Source:"interest 0.9 freshness 0.2",Expected:0.612m)
+};
+foreach(var input in inputs) {
+    var definition = LanguageDefinitionBuilder.Create(input.Id,"1.0.0")
+        .UseFeature(input.Feature).UseFeature("demo.shared.core")
+        .EnableBackend(backend).UseRuntimeProvider("demo.shared.runtime","1.0.0")
+        .WithRuntimePolicy(new LanguageRuntimePolicy(RequireDeterminism:true, MaximumSourceLength:256)).Build();
+    var plan = new LanguageCompiler(registry).Compile(definition).GetRequiredPlan();
+    using var runtime = LanguageRuntime.Create(plan, new ILanguageRouteComponentSource[]{common,pricing,recommendation});
+    var actual = (decimal)runtime.Run(new LanguageExecutionRequest(input.Source,backend)).Value!;
+    if(actual != input.Expected)throw new Exception("Wrong result");
+    Console.WriteLine($"{input.Id}: {input.Source} => {actual.ToString(CultureInfo.InvariantCulture)}");
+    var invalid = input.Id == "Demo.Pricing" ? "price 100 discount 120" : "interest 0.9 freshness 2";
+    try {
+        runtime.Run(new LanguageExecutionRequest(invalid,backend));
+        throw new Exception("Invalid calculation was accepted");
+    } catch (Exception ex) when (ex.ToString().Contains("Domain range violated",StringComparison.Ordinal)) {
+        Console.WriteLine($"{input.Id}: {invalid} => REJECT (shared validation)");
+    }
+}
+Console.WriteLine("PASS: two language packages, same shared validation and executor.");
+static decimal N(string s)=>decimal.Parse(s,CultureInfo.InvariantCulture);
+static Calculation ParsePricing(string text){
+ var p=text.Split(' ');if(p.Length!=4||p[0]!="price"||p[2]!="discount")throw new FormatException();
+ return new Calculation(N(p[1]),1m,-N(p[3]),0m,N(p[1]));
+}
+static Calculation ParseRecommendation(string text){
+ var p=text.Split(' ');if(p.Length!=4||p[0]!="interest"||p[2]!="freshness")throw new FormatException();
+ return new Calculation(N(p[1]),0.6m+0.4m*N(p[3]),0m,0m,1m);
+}
+internal sealed record Calculation(decimal Value,decimal Factor,decimal Offset,decimal Minimum,decimal Maximum){
+ public decimal Execute()=>Value*Factor+Offset;
+ public Calculation Validate(){
+  var result=Execute();
+  if(result<Minimum||result>Maximum)throw new InvalidOperationException("Domain range violated");
+  return this;
+ }
+}
